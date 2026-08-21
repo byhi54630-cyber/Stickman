@@ -1,0 +1,523 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Epic Stickman vs Boss</title>
+    <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Roboto:wght@400;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --purple-glow: #bc13fe;
+            --cyan-glow: #0ff;
+            --gold: #ffd700;
+            --orange-hero: #ff6600;
+            --bg-dark: #0a0a0c;
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+        body {
+            background: var(--bg-dark);
+            color: white;
+            font-family: 'Roboto', sans-serif;
+            overflow: hidden;
+            height: 100vh;
+            width: 100vw;
+        }
+
+        .screen {
+            position: absolute;
+            top: 0; left: 0;
+            width: 100%; height: 100%;
+            display: none;
+            flex-direction: column;
+            z-index: 10;
+        }
+
+        .active { display: flex; }
+
+        /* --- LOADING SCREEN --- */
+        #loading-screen {
+            background: radial-gradient(circle, #1a0033 0%, #000 100%);
+            justify-content: center;
+            align-items: center;
+        }
+
+        .title-glow {
+            font-family: 'Orbitron', sans-serif;
+            font-size: 3rem;
+            font-weight: 900;
+            color: #fff;
+            text-shadow: 0 0 10px var(--purple-glow), 0 0 20px var(--purple-glow);
+            margin-bottom: 2rem;
+            letter-spacing: 5px;
+            text-align: center;
+        }
+
+        .progress-container {
+            width: 70%;
+            height: 10px;
+            background: #222;
+            border-radius: 5px;
+            overflow: hidden;
+            border: 1px solid #444;
+        }
+
+        #progress-bar {
+            width: 0%;
+            height: 100%;
+            background: linear-gradient(90deg, var(--purple-glow), var(--cyan-glow));
+            box-shadow: 0 0 15px var(--purple-glow);
+            transition: width 0.1s;
+        }
+
+        .status-text {
+            margin-top: 15px;
+            font-family: 'Orbitron', sans-serif;
+            font-size: 0.8rem;
+            color: #888;
+        }
+
+        /* --- LOBBY SCREEN --- */
+        #lobby-screen {
+            background: linear-gradient(to bottom, #111, #000);
+        }
+
+        .top-header {
+            display: flex;
+            justify-content: space-between;
+            padding: 15px;
+            background: rgba(255, 255, 255, 0.05);
+            border-bottom: 1px solid #333;
+        }
+
+        .stat-box { display: flex; align-items: center; gap: 8px; font-family: 'Orbitron'; font-weight: bold; }
+        .stat-box.gold { color: var(--gold); }
+        .stat-box.diamonds { color: #00d4ff; }
+        .stat-box.lv { color: #0f0; }
+
+        .lobby-main {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            position: relative;
+        }
+
+        .stage-title {
+            color: #ff3333;
+            font-family: 'Orbitron';
+            font-size: 1.2rem;
+            text-shadow: 0 0 10px rgba(255,0,0,0.5);
+            margin-bottom: 20px;
+        }
+
+        .character-showcase {
+            width: 200px;
+            height: 250px;
+            position: relative;
+            filter: drop-shadow(0 0 20px var(--orange-hero));
+            animation: float 3s ease-in-out infinite;
+        }
+
+        @keyframes float {
+            0%, 100% { transform: translateY(0); }
+            50% { transform: translateY(-15px); }
+        }
+
+        .btn-fight {
+            margin-top: 40px;
+            padding: 15px 50px;
+            background: linear-gradient(135deg, #ff0000, #880000);
+            border: 2px solid #fff;
+            color: white;
+            font-family: 'Orbitron';
+            font-weight: 900;
+            border-radius: 50px;
+            font-size: 1.5rem;
+            cursor: pointer;
+            box-shadow: 0 0 20px rgba(255,0,0,0.6);
+            transition: transform 0.1s;
+        }
+
+        .btn-fight:active { transform: scale(0.9); }
+
+        .bottom-nav {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            height: 80px;
+            background: #111;
+            border-top: 2px solid #333;
+        }
+
+        .nav-item {
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            font-size: 0.7rem;
+            color: #888;
+            gap: 5px;
+        }
+        .nav-item.active { color: var(--orange-hero); }
+        .nav-icon { width: 25px; height: 25px; background: #333; border-radius: 5px; }
+
+        /* --- GAMEPLAY SCREEN --- */
+        #game-screen {
+            background: #050505;
+        }
+
+        canvas {
+            width: 100%;
+            height: 60%;
+            background: linear-gradient(to bottom, #110022 0%, #050505 100%);
+            display: block;
+        }
+
+        .game-ui-top {
+            height: 10%;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 0 20px;
+            background: #111;
+        }
+
+        .skill-bar {
+            height: 30%;
+            display: flex;
+            justify-content: space-around;
+            align-items: center;
+            padding: 10px;
+            background: #000;
+            gap: 5px;
+        }
+
+        .skill-btn {
+            flex: 1;
+            height: 60px;
+            border-radius: 8px;
+            border: 1px solid #444;
+            background: #222;
+            color: white;
+            font-size: 0.6rem;
+            font-family: 'Orbitron';
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 4px;
+            cursor: pointer;
+        }
+
+        .skill-btn:active { background: #444; }
+        .skill-btn i { font-size: 1.2rem; }
+
+        .btn-back {
+            background: #333;
+            border: none;
+            color: white;
+            padding: 5px 15px;
+            border-radius: 4px;
+            font-family: 'Orbitron';
+            font-size: 0.7rem;
+        }
+    </style>
+</head>
+<body>
+
+    <!-- LOADING SCREEN -->
+    <div id="loading-screen" class="screen active">
+        <h1 class="title-glow">EPIC<br>STICKMAN</h1>
+        <div class="progress-container">
+            <div id="progress-bar"></div>
+        </div>
+        <p class="status-text">INITIALIZING ASSETS...</p>
+    </div>
+
+    <!-- LOBBY SCREEN -->
+    <div id="lobby-screen" class="screen">
+        <div class="top-header">
+            <div class="stat-box lv">Lv.38</div>
+            <div class="stat-box gold">🪙 1.3B</div>
+            <div class="stat-box diamonds">💎 16630</div>
+        </div>
+        
+        <div class="lobby-main">
+            <div class="stage-title">DARK DEMON STAGE</div>
+            <div class="character-showcase">
+                <svg viewBox="0 0 100 100">
+                    <!-- Simple Stickman Stylized -->
+                    <circle cx="50" cy="25" r="10" fill="#ff6600" />
+                    <line x1="50" y1="35" x2="50" y2="70" stroke="#ff6600" stroke-width="6" />
+                    <line x1="50" y1="45" x2="30" y2="60" stroke="#ff6600" stroke-width="6" />
+                    <line x1="50" y1="45" x2="70" y2="60" stroke="#ff6600" stroke-width="6" />
+                    <line x1="50" y1="70" x2="35" y2="95" stroke="#ff6600" stroke-width="6" />
+                    <line x1="50" y1="70" x2="65" y2="95" stroke="#ff6600" stroke-width="6" />
+                    <!-- Weapon -->
+                    <line x1="70" y1="60" x2="90" y2="20" stroke="#0ff" stroke-width="3" stroke-linecap="round">
+                        <animate attributeName="stroke-width" values="3;5;3" dur="1s" repeatCount="indefinite" />
+                    </line>
+                </svg>
+            </div>
+            <button class="btn-fight" onclick="startGame()">FIGHT BOSS</button>
+        </div>
+
+        <div class="bottom-nav">
+            <div class="nav-item active"><div class="nav-icon" style="background:var(--orange-hero)"></div>HEROES</div>
+            <div class="nav-item"><div class="nav-icon"></div>ITEMS</div>
+            <div class="nav-item"><div class="nav-icon"></div>SKILLS</div>
+            <div class="nav-item"><div class="nav-icon"></div>EVENTS</div>
+        </div>
+    </div>
+
+    <!-- GAMEPLAY SCREEN -->
+    <div id="game-screen" class="screen">
+        <div class="game-ui-top">
+            <button class="btn-back" onclick="goToLobby()">⇽ LOBBY</button>
+            <div id="boss-hp-container" style="flex:1; margin-left: 20px;">
+                <div style="font-size: 0.7rem; color: red; font-family: 'Orbitron'; margin-bottom: 2px;">DEMON LORD</div>
+                <div style="width: 100%; height: 8px; background: #333; border-radius: 4px; overflow: hidden; border: 1px solid #555;">
+                    <div id="boss-hp-bar" style="width: 100%; height: 100%; background: linear-gradient(90deg, #f00, #ff6666);"></div>
+                </div>
+            </div>
+        </div>
+        
+        <canvas id="gameCanvas"></canvas>
+
+        <div class="skill-bar">
+            <button class="skill-btn" onclick="useSkill('void', 50000)"><span>🌀</span>VOID</button>
+            <button class="skill-btn" onclick="useSkill('meteor', 80000)"><span>☄️</span>METEOR</button>
+            <button class="skill-btn" onclick="useSkill('dash', 30000)"><span>⚡</span>DASH</button>
+            <button class="skill-btn" onclick="useSkill('ice', 45000)"><span>❄️</span>ZERO</button>
+            <button class="skill-btn" onclick="useSkill('bolt', 60000)"><span>🌩️</span>BOLT</button>
+        </div>
+    </div>
+
+    <script>
+        // State Management
+        const screens = {
+            loading: document.getElementById('loading-screen'),
+            lobby: document.getElementById('lobby-screen'),
+            game: document.getElementById('game-screen')
+        };
+
+        function showScreen(screenId) {
+            Object.values(screens).forEach(s => s.classList.remove('active'));
+            screens[screenId].classList.add('active');
+        }
+
+        // Loading Logic
+        let progress = 0;
+        const progressFill = document.getElementById('progress-bar');
+        const loadingInterval = setInterval(() => {
+            progress += Math.random() * 15;
+            if (progress >= 100) {
+                progress = 100;
+                clearInterval(loadingInterval);
+                setTimeout(() => showScreen('lobby'), 500);
+            }
+            progressFill.style.width = progress + '%';
+        }, 200);
+
+        // Game Logic
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+        let animationFrame;
+        let lastAutoAttack = 0;
+        
+        let boss = {
+            maxHp: 1000000,
+            hp: 1000000,
+            shake: 0
+        };
+
+        let particles = [];
+        let damageTexts = [];
+
+        function resizeCanvas() {
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight * 0.6;
+        }
+        window.addEventListener('resize', resizeCanvas);
+        resizeCanvas();
+
+        class Particle {
+            constructor(x, y, color) {
+                this.x = x;
+                this.y = y;
+                this.vx = (Math.random() - 0.5) * 10;
+                this.vy = (Math.random() - 0.5) * 10;
+                this.life = 1.0;
+                this.color = color;
+            }
+            update() {
+                this.x += this.vx;
+                this.y += this.vy;
+                this.life -= 0.02;
+            }
+            draw() {
+                ctx.globalAlpha = this.life;
+                ctx.fillStyle = this.color;
+                ctx.fillRect(this.x, this.y, 4, 4);
+                ctx.globalAlpha = 1;
+            }
+        }
+
+        class DamageText {
+            constructor(x, y, text, color = "#fff") {
+                this.x = x;
+                this.y = y;
+                this.text = text;
+                this.life = 1.0;
+                this.color = color;
+            }
+            update() {
+                this.y -= 1.5;
+                this.life -= 0.015;
+            }
+            draw() {
+                ctx.globalAlpha = this.life;
+                ctx.fillStyle = this.color;
+                ctx.font = "bold 20px Orbitron";
+                ctx.fillText(this.text, this.x, this.y);
+                ctx.globalAlpha = 1;
+            }
+        }
+
+        function spawnEffect(x, y, color, text, amount) {
+            for(let i=0; i<10; i++) particles.push(new Particle(x, y, color));
+            damageTexts.push(new DamageText(x, y - 20, text, color));
+            boss.hp -= amount;
+            boss.shake = 10;
+            if (boss.hp <= 0) {
+                boss.hp = boss.maxHp; // Progression loop
+                spawnEffect(canvas.width*0.7, canvas.height/2, "#0f0", "STAGE CLEAR!", 0);
+            }
+            updateUI();
+        }
+
+        function updateUI() {
+            const perc = (boss.hp / boss.maxHp) * 100;
+            document.getElementById('boss-hp-bar').style.width = perc + '%';
+        }
+
+        function useSkill(type, damage) {
+            let color = "#fff";
+            switch(type) {
+                case 'void': color = "#bc13fe"; break;
+                case 'meteor': color = "#ff4500"; break;
+                case 'dash': color = "#0ff"; break;
+                case 'ice': color = "#00d4ff"; break;
+                case 'bolt': color = "#ff0"; break;
+            }
+            spawnEffect(canvas.width * 0.7, canvas.height / 2, color, `-${(damage/1000).toFixed(1)}K`, damage);
+        }
+
+        function drawHero(x, y) {
+            ctx.save();
+            ctx.translate(x, y);
+            
+            // Hero Body
+            ctx.strokeStyle = "#ff6600";
+            ctx.lineWidth = 4;
+            ctx.beginPath();
+            // Head
+            ctx.arc(0, -50, 8, 0, Math.PI*2);
+            // Body
+            ctx.moveTo(0, -42); ctx.lineTo(0, -10);
+            // Arms
+            ctx.moveTo(0, -35); ctx.lineTo(-15, -20);
+            ctx.moveTo(0, -35); ctx.lineTo(20, -20);
+            // Legs
+            ctx.moveTo(0, -10); ctx.lineTo(-15, 10);
+            ctx.moveTo(0, -10); ctx.lineTo(15, 10);
+            ctx.stroke();
+
+            // Glowing Sword
+            ctx.shadowBlur = 15;
+            ctx.shadowColor = "#0ff";
+            ctx.strokeStyle = "#0ff";
+            ctx.beginPath();
+            ctx.moveTo(20, -20);
+            ctx.lineTo(45, -50);
+            ctx.stroke();
+            
+            ctx.restore();
+        }
+
+        function drawBoss(x, y) {
+            ctx.save();
+            if (boss.shake > 0) {
+                ctx.translate((Math.random()-0.5)*boss.shake, (Math.random()-0.5)*boss.shake);
+                boss.shake--;
+            }
+            ctx.translate(x, y);
+
+            // Boss Body (Layered silhouette)
+            ctx.fillStyle = "#111";
+            ctx.beginPath();
+            ctx.moveTo(-50, 100);
+            ctx.lineTo(50, 100);
+            ctx.lineTo(80, -20);
+            ctx.lineTo(0, -120);
+            ctx.lineTo(-80, -20);
+            ctx.closePath();
+            ctx.fill();
+            ctx.strokeStyle = "#300";
+            ctx.lineWidth = 3;
+            ctx.stroke();
+
+            // Glowing Red Eyes
+            ctx.shadowBlur = 10;
+            ctx.shadowColor = "red";
+            ctx.fillStyle = "red";
+            ctx.beginPath();
+            ctx.arc(-20, -60, 5, 0, Math.PI*2);
+            ctx.arc(20, -60, 5, 0, Math.PI*2);
+            ctx.fill();
+
+            ctx.restore();
+        }
+
+        function gameLoop(time) {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+            // Auto Attack logic
+            if (time - lastAutoAttack > 1000) {
+                spawnEffect(canvas.width * 0.7, canvas.height / 2, "#ffd700", "-12.5K", 12500);
+                lastAutoAttack = time;
+            }
+
+            // Draw Ground
+            ctx.strokeStyle = "#333";
+            ctx.beginPath(); ctx.moveTo(0, canvas.height * 0.8); ctx.lineTo(canvas.width, canvas.height * 0.8); ctx.stroke();
+
+            // Entities
+            drawHero(canvas.width * 0.2, canvas.height * 0.75);
+            drawBoss(canvas.width * 0.75, canvas.height * 0.7);
+
+            // Particles & Damage
+            particles = particles.filter(p => p.life > 0);
+            particles.forEach(p => { p.update(); p.draw(); });
+
+            damageTexts = damageTexts.filter(d => d.life > 0);
+            damageTexts.forEach(d => { d.update(); d.draw(); });
+
+            animationFrame = requestAnimationFrame(gameLoop);
+        }
+
+        function startGame() {
+            showScreen('game');
+            lastAutoAttack = performance.now();
+            animationFrame = requestAnimationFrame(gameLoop);
+        }
+
+        function goToLobby() {
+            cancelAnimationFrame(animationFrame);
+            showScreen('lobby');
+        }
+    </script>
+</body>
+</html>
